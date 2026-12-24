@@ -8,7 +8,7 @@
 
 In e-commerce, customers expect **instant, accurate answers** to their questions — from product availability and delivery timelines to return policies. Traditional chatbots often fail to meet these expectations. They rely on **predefined scripts**, cannot handle unstructured queries, and lack contextual memory.
 
-For example, when a user asks, *“Is the iPhone 15 Pro in stock?”* or *“What’s the status of order ORD123?”*, rule-based bots often fail to retrieve accurate, real-time data. This leads to frustration, long wait times, and lost trust.
+For example, when a user asks, *“Is the Dell XPS 15 in stock?”* or *“What’s the status of order ORD123?”*, rule-based bots often fail to retrieve accurate, real-time data. This leads to frustration, long wait times, and lost trust.
 
 Meanwhile, generic large language model (LLM) chatbots, though conversational, tend to **hallucinate** — making up data or giving inconsistent factual responses.
 
@@ -28,7 +28,7 @@ Using **Google’s Agent Development Kit (ADK)**, the E-Com Support Agent levera
 
 * **Understand intent** using an LLM
 * **Invoke custom tools** (functions) for real-time tasks
-* **Access and update memory** to maintain context
+* **Keep conversation context** within a session
 * **Return accurate, dynamic responses** instead of static templates
 
 Agents provide the flexibility to scale across multiple workflows — making them perfect for domains like e-commerce, where queries involve structured information, reasoning, and integration with other systems (inventory, shipping, returns).
@@ -41,7 +41,7 @@ Agents provide the flexibility to scale across multiple workflows — making the
 
 The **E-Com Support Agent** is a conversational AI assistant that handles product questions, order inquiries, and return policies for an online electronics retailer.
 
-It uses **Gemini 2.5 Flash Lite** (for speed and cost-efficiency) and the **Google ADK framework** to integrate multiple tools, memory, and observability into one cohesive system.
+It uses **Gemini 2.5 Flash Lite** (for speed and cost-efficiency) and the **Google ADK framework** to integrate multiple tools, session context, and logging into one system. Products, orders, and policies are **mock data** held in `agent.py`, so the demo runs without a store backend.
 
 ### Architecture
 
@@ -64,10 +64,10 @@ It uses **Gemini 2.5 Flash Lite** (for speed and cost-efficiency) and the **Goog
 
 ### Key Tools
 
-* **get_product_info(product_name):** Retrieves details like price, stock, and specs.
-* **get_order_status(order_id):** Simulates order tracking.
+* **get_product_info(product_name):** Looks up price, stock, and specs in a three-product mock catalogue.
+* **get_order_status(order_id):** Simulates order tracking for three mock orders.
 * **get_return_policy(country):** Provides localized return information.
-* **load_memory():** Recalls past user data like country or preferences.
+* **load_memory():** ADK's memory search tool. It is wired in, but nothing saves past sessions to memory yet, so it does not recall anything across sessions.
 
 When a customer asks a question, the agent uses Gemini to understand intent, selects the right tool, executes it, and formulates a natural reply.
 
@@ -94,15 +94,16 @@ Each response involves structured reasoning — not static replies. The agent in
 
 ## The Build
 
-### 1. **Setup and Environment**
+### 1. **Setup and Running It**
 
-Installed dependencies:
+ADK loads an agent as a Python package, so clone the repo into a folder named `ecom_support_agent` and run it from the parent folder:
 
 ```bash
-pip install google-adk opentelemetry-instrumentation-google-genai
+git clone https://github.com/rajput-t/E-Com_Support_Agent_googleADK ecom_support_agent
+pip install -r ecom_support_agent/requirements.txt
+# set GOOGLE_API_KEY in your environment first
+python -m ecom_support_agent.run_local
 ```
-
-Configured the `GOOGLE_API_KEY` and environment variables for Gemini access.
 
 ### 2. **Agent Definition**
 
@@ -118,7 +119,7 @@ root_agent = LlmAgent(
 
 ### 3. **Memory and Session Management**
 
-Used `InMemorySessionService` and `InMemoryMemoryService` to preserve context and recall facts within and across interactions.
+`InMemorySessionService` keeps the conversation context while the program runs. `InMemoryMemoryService` is attached for long-term recall, but sessions are not saved to it yet.
 
 ### 4. **Observability**
 
@@ -126,33 +127,21 @@ Integrated ADK’s `LoggingPlugin` to trace every function call and model intera
 
 ### 5. **Testing and Evaluation**
 
-Created `integration.evalset.json` and `test_config.json` to test correctness.
-Executed:
+`integration.evalset.json` holds **2 evaluation cases**: one product question and one order-status question. `test_config.json` sets the pass thresholds:
+
+| Metric | Threshold to pass |
+| --- | --- |
+| Tool trajectory (right tool, right arguments) | 1.0 |
+| Response match against the reference answer | 0.8 |
+
+Run it from the parent folder with a `GOOGLE_API_KEY` set:
 
 ```bash
-adk eval ecom_support_agent ecom_support_agent/integration.evalset.json
+pip install "google-adk[eval]"
+adk eval ecom_support_agent ecom_support_agent/integration.evalset.json --config_file_path ecom_support_agent/test_config.json
 ```
 
-Results:
-Tool trajectory accuracy: 1.0
-Response similarity: ≥ 0.8
-
-### 6. **Deployment Ready Structure**
-
-Prepared the directory with `.agent_engine_config.json` and environment files for deployment to **Vertex AI Agent Engine**, Google’s managed runtime for production agents.
-
----
-
-## Evaluation
-
-The agent was tested on 20 sample queries spanning product, order, and policy tasks.
-It consistently selected the correct tool and produced clear, contextually appropriate responses.
-
-| Metric                   | Description          | Score |
-| ------------------------ | -------------------- | ----- |
-| Tool trajectory accuracy | Correct use of tools | 1.0   |
-| Response match           | Semantic correctness | 0.9   |
-| Context retention        | Session consistency  | High  |
+This is a small smoke test, not a benchmark. It does not cover return policies, unknown products or orders, or multi-turn conversations, and no scored run is saved in the repo.
 
 ---
 
@@ -161,9 +150,8 @@ It consistently selected the correct tool and produced clear, contextually appro
 * **Google ADK (Agent Development Kit)** – Agent creation framework
 * **Gemini 2.5 Flash Lite** – Low-latency, cost-efficient LLM
 * **Python** – Tool implementation and orchestration
-* **Vertex AI Agent Engine (optional)** – Deployment target
 * **ADK Evaluation Suite** – Agent testing framework
-* **OpenTelemetry Logging** – Observability and metrics
+* **ADK LoggingPlugin** – Logs of model and tool calls
 
 ---
 
@@ -171,12 +159,12 @@ It consistently selected the correct tool and produced clear, contextually appro
 
 ```
 User Query  →  LLM (Gemini 2.5)  →  Tool Selection  
-            →  Tool Execution (Python)  →  Memory Update  
+            →  Tool Execution (Python)  
             →  Final Response Generation  
 ```
 
 Example:
-“Is the iPhone 15 Pro in stock?” → Gemini interprets → `get_product_info("iPhone 15 Pro")` → returns structured data → human-readable answer.
+“Is the Dell XPS 15 in stock?” → Gemini interprets → `get_product_info("Dell XPS 15")` → returns structured data → human-readable answer.
 
 ---
 
@@ -185,17 +173,15 @@ Example:
 If expanded, the next steps would include:
 
 1. **API Integration:** Connect tools to live systems like Shopify or FedEx APIs for real-time data.
-2. **Persistent Memory:** Use Vertex AI Memory Bank to remember user preferences (currency, language).
-3. **Multi-Agent System:** Add specialized sub-agents (e.g., Shipping Agent, Payment Agent) using the A2A protocol.
-4. **Web Interface:** Build a chat UI using Streamlit or Flask for interactive demos.
-5. **Advanced Observability:** Add tracing dashboards via Vertex Monitoring to track user engagement and latency.
+2. **Persistent Memory:** Save sessions to memory, for example with Vertex AI Memory Bank, to remember user preferences (currency, language).
+3. **Wider Evaluation:** Add cases for return policies, unknown items, and multi-turn conversations.
+4. **Deployment:** Package the agent for Vertex AI Agent Engine.
+5. **Multi-Agent System:** Add specialized sub-agents (e.g., Shipping Agent, Payment Agent) using the A2A protocol.
+6. **Web Interface:** Build a chat UI using Streamlit or Flask for interactive demos.
+7. **Advanced Observability:** Add tracing dashboards via Vertex Monitoring to track user engagement and latency.
 
 ---
 
 ## Conclusion
 
-The **E-Com Support Agent** showcases a practical, fully functional application of **agentic AI principles** using Google’s ADK and Gemini models. It integrates **reasoning**, **tool execution**, **memory**, and **observability** — forming a blueprint for intelligent, scalable business automation.
-
-It moves beyond simple Q&A into actionable intelligence — capable of performing tasks, recalling past interactions, and delivering consistent, accurate customer experiences.
-
-With its modular design and deployment readiness, this project demonstrates how AI agents can transform customer service from reactive helpdesks to proactive, intelligent assistants.
+The **E-Com Support Agent** is a small, working example of **tool-calling agents** using Google's ADK and Gemini: the model decides which tool to call, the tools return structured data, and the answer is built from that data instead of the model's guess. Connecting the tools to real systems and widening the evaluation are the main steps between this demo and production use.

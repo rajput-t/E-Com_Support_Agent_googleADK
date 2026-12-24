@@ -42,6 +42,9 @@ async def main():
     )
 
     session_id = "local_demo_session"
+    await session_service.create_session(
+        app_name=APP_NAME, user_id=USER_ID, session_id=session_id
+    )
 
     print("E-Com Support Agent. Type 'exit' to quit.\n")
 
