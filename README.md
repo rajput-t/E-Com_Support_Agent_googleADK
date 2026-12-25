@@ -185,3 +185,7 @@ If expanded, the next steps would include:
 ## Conclusion
 
 The **E-Com Support Agent** is a small, working example of **tool-calling agents** using Google's ADK and Gemini: the model decides which tool to call, the tools return structured data, and the answer is built from that data instead of the model's guess. Connecting the tools to real systems and widening the evaluation are the main steps between this demo and production use.
+
+## License
+
+MIT, see [LICENSE](LICENSE).
